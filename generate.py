@@ -298,12 +298,12 @@ def jet(gy,f,full=True):
         if full and i==6 and f%2: continue
         for x in range(a+(f%2 if i>2 else 0),b+1-(f%2 if i>2 else 0)): d[(x,y+i)]=c
     return d
+def puff(cx,cy,big=0):
+    w=2+big
+    return {(x,y):L if y<cy else M for x in range(cx-w,cx+w+1) for y in range(cy-1-big,cy+2) if abs(x-cx)+abs(y-cy)<=w}
 def smoke(k):
     d={}
-    for cx,cy in ((13-3*k,29),(18+3*k,29),(9-4*k,28-k),(22+4*k,28-k),(15,30)):
-        for x in range(cx-2,cx+3):
-            for y in range(cy-1,cy+2):
-                if abs(x-cx)+abs(y-cy)<3: d[(x,y)]=L if y<cy else M
+    for cx,cy in ((13-3*k,29),(18+3*k,29),(9-4*k,28-k),(22+4*k,28-k),(15,30)): d.update(puff(cx,cy))
     return d
 c0=pose(by=1,hy=2); up=pose(eyes='happy',La=UP,Ra=mr(UP))
 seq=[F(c0,260,back=jet(0,0,False)),F(P(c0,hx=1),110,back=jet(0,1,False)),F(P(c0,hx=-1),110,back={**jet(0,0,False),**smoke(0)})]
