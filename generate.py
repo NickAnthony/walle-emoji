@@ -817,4 +817,60 @@ for f in range(8):
     seq.append(F(p,120,front=fr))
 save('money-makeitrain',seq)
 
+# zoom: the one emoji seen side-on, so it has its own sprite, built from the same eye, arms and palette
+SIDEBODY=parse([
+ ". # # # # # # # # # # # .",
+ "# y y y y y y y y y o y #",
+ "# y y y y y y y y y o l #",
+ "# y y m m y y y y y o d #",
+ "# y y y y y y y y y o y #",
+ "# o y y y y y y y y o r #",
+ "# o y y y y y y y y o y #",
+ "# o o y y y y y y y o y #",
+ ". # # # # # # # # # # # ."],2,18)
+TCELL={(x,r) for r,(a,b) in enumerate(((6,11),(5,12),(4,13),(3,14),(2,15),(1,16),(0,17),(1,16))) for x in range(a,b+1)}
+TRIM={q for q in TCELL if any((q[0]+i,q[1]+j) not in TCELL for i,j in ((1,0),(-1,0),(0,1),(0,-1)))}
+TBAND={q for q in TCELL-TRIM if any((q[0]+i,q[1]+j) in TRIM for i in (-1,0,1) for j in (-1,0,1))}
+HUBS={(4,4):L,(5,4):L,(4,5):L,(5,5):M,(12,4):L,(13,4):L,(12,5):L,(13,5):M,(8,2):L,(9,2):L,(8,3):L,(9,3):M}
+def sidetread(phase):
+    return {q:K if q in TRIM else (M if ((q[0]+q[1])//2+phase)%2==0 else D) if q in TBAND else HUBS.get(q,K) for q in TCELL}
+def eye1(eyes,look): return {(x-2,y):c for (x,y),c in head(eyes,look,0).items() if x<=10 and (x,y)!=(10,7)}
+def side(x,by=0,hx=0,hy=0,phase=0,A=None,B=None):
+    # Facing right; x is the tread's left edge. A is the near arm and B the far one, written as in pose().
+    d={}
+    def put(part,ox,oy): d.update({(c+ox+x,r+oy):v for (c,r),v in part.items()})
+    arm=lambda s,a:farm((s[0]+a[0][0],s[1]+a[0][1]),(s[0]+a[1][0],s[1]+a[1][1]),sh=s)
+    if B: put(arm((13,18+by),B),0,0)
+    ey=8+hy+by
+    put({q:L if v==W else v for q,v in eye1('none',0).items()},12+hx,ey-1)  # far eye, a step higher so the head tips back
+    put(SIDEBODY,0,by)
+    nk={q:D for q in bres((9,17+by),(11+hx,ey+7))}
+    for c in (8,9,10): nk[(c,17+by)]=M
+    put(outlined(nk),0,0); put(sidetread(phase),0,23); put(eye1('open',1),8+hx,ey)
+    if A: put(arm((10,19+by),A),0,0)
+    return d
+LINES=[(1,4,9,L),(4,30,7,M),(7,16,11,L),(13,40,6,M),(17,22,8,L),(21,34,6,M),(25,10,7,M),(27,44,8,L)]
+def streaks(f): return {((x0-6*f)%48-8+i,y):c for y,x0,n,c in LINES for i in range(n)}
+SMEAR=[9,4,12,6,10,3,8,5,11,4,7,6]
+def smear(bot,f):
+    # Short streaks off the back edge of every other row, each in its row's own colour.
+    d={}
+    for y in range(f%2,N,2):
+        xs=sorted(x for (x,r) in bot if r==y)
+        if not xs: continue
+        col=next((bot[(x,y)] for x in xs if bot[(x,y)]!=K),M)
+        for i in range(R(SMEAR[(y*5+f*3)%12]*0.55)): d[(xs[0]-1-i,y)]=L if col==W else col
+    return d
+WHIP=dict(hx=-8,hy=-2)  # head thrown back over the tail, neck stretched out behind
+FLAIL=[(((3,-3),(5,-9)),((4,-2),(8,-5))),(((4,-1),(9,-3)),((2,-4),(5,-10))),(((4,-3),(4,-9)),((5,-1),(8,-6))),(((2,-4),(7,-7)),((3,-4),(2,-10)))]
+seq=[]
+for f in range(8):
+    b=f%2; fr=streaks(f); fr.update(smear(side(8,**WHIP),f))
+    for s in (0,2,4,6):
+        a=(f-s)%8
+        if a<5: fr.update(puff(7-3*a,29-a//2,1 if a in (2,3) else 0))
+    A,B=FLAIL[f%4]; fr.update(side(8,by=-b,hx=WHIP['hx']+b,hy=WHIP['hy']+b,phase=b,A=A,B=B))
+    seq.append(F(OFF,50,back=fr))
+save('zoom',seq)
+
 print(f'wrote {len(ALL)} GIFs to {out}')
