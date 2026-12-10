@@ -298,12 +298,12 @@ def jet(gy,f,full=True):
         if full and i==6 and f%2: continue
         for x in range(a+(f%2 if i>2 else 0),b+1-(f%2 if i>2 else 0)): d[(x,y+i)]=c
     return d
+def puff(cx,cy,big=0):
+    w=2+big
+    return {(x,y):L if y<cy else M for x in range(cx-w,cx+w+1) for y in range(cy-1-big,cy+2) if abs(x-cx)+abs(y-cy)<=w}
 def smoke(k):
     d={}
-    for cx,cy in ((13-3*k,29),(18+3*k,29),(9-4*k,28-k),(22+4*k,28-k),(15,30)):
-        for x in range(cx-2,cx+3):
-            for y in range(cy-1,cy+2):
-                if abs(x-cx)+abs(y-cy)<3: d[(x,y)]=L if y<cy else M
+    for cx,cy in ((13-3*k,29),(18+3*k,29),(9-4*k,28-k),(22+4*k,28-k),(15,30)): d.update(puff(cx,cy))
     return d
 c0=pose(by=1,hy=2); up=pose(eyes='happy',La=UP,Ra=mr(UP))
 seq=[F(c0,260,back=jet(0,0,False)),F(P(c0,hx=1),110,back=jet(0,1,False)),F(P(c0,hx=-1),110,back={**jet(0,0,False),**smoke(0)})]
@@ -816,5 +816,53 @@ for f in range(8):
             x,y=PATH[j]; v=(f+ph+1)%2; fr.update(bill(31-x-(2 if v else 4),y,v))
     seq.append(F(p,120,front=fr))
 save('money-makeitrain',seq)
+
+# zoom: the one emoji seen side-on, so it has its own sprite, built from the same eye, arms and palette
+SIDEBODY=parse([
+ ". # # # # # # # # # # # .",
+ "# y y y y y y y y y o y #",
+ "# y y y y y y y y y o l #",
+ "# y y m m y y y y y o d #",
+ "# y y y y y y y y y o y #",
+ "# o y y y y y y y y o r #",
+ "# o y y y y y y y y o y #",
+ "# o o y y y y y y y o y #",
+ ". # # # # # # # # # # # ."],2,18)
+TCELL={(x,r) for r,(a,b) in enumerate(((6,11),(5,12),(4,13),(3,14),(2,15),(1,16),(0,17),(1,16))) for x in range(a,b+1)}
+TRIM={q for q in TCELL if any((q[0]+i,q[1]+j) not in TCELL for i,j in ((1,0),(-1,0),(0,1),(0,-1)))}
+TBAND={q for q in TCELL-TRIM if any((q[0]+i,q[1]+j) in TRIM for i in (-1,0,1) for j in (-1,0,1))}
+HUBS={(4,4):L,(5,4):L,(4,5):L,(5,5):M,(12,4):L,(13,4):L,(12,5):L,(13,5):M,(8,2):L,(9,2):L,(8,3):L,(9,3):M}
+def sidetread(phase):
+    return {q:K if q in TRIM else (M if ((q[0]+q[1])//2+phase)%2==0 else D) if q in TBAND else HUBS.get(q,K) for q in TCELL}
+def eye1(eyes,look,pdy=0): return {(x-2,y):c for (x,y),c in head(eyes,look,pdy).items() if x<=10 and (x,y)!=(10,7)}
+def side(x,by=0,hx=0,hy=0,tilt=0,phase=0,A=None,B=None):
+    # Facing right; x is the tread's left edge. A is the near arm and B the far one, written as in pose(); both shoulders sit at the back.
+    d={}
+    def put(part,ox,oy): d.update({(c+ox+x,r+oy):v for (c,r),v in part.items()})
+    arm=lambda s,a:farm((s[0]+a[0][0],s[1]+a[0][1]),(s[0]+a[1][0],s[1]+a[1][1]),sh=s)
+    if B: put(arm((3,19+by),B),0,0)
+    ey=8+hy+by
+    put({q:L if v==W else v for q,v in eye1('none',0).items()},12+hx,ey-tilt)  # far eye; tilt lifts it so the head tips back
+    put(SIDEBODY,0,by)
+    nk={q:D for q in bres((9,17+by),(11+hx,ey+7))}
+    for c in (8,9,10): nk[(c,17+by)]=M
+    put(outlined(nk),0,0); put(sidetread(phase),0,23); put(eye1('open',1,-1),8+hx,ey)
+    if A: put(arm((4,21+by),A),0,0)
+    return d
+LINES=[(2,14,9,L),(5,38,7,M),(9,2,6,L),(13,26,6,M),(17,44,5,L),(22,8,6,M),(27,33,8,L)]
+def streaks(f): return {((x0-6*f)%48-8+i,y):c for y,x0,n,c in LINES for i in range(n)}
+WHIP=[(-9,0,2),(-10,0,2),(-10,-1,3),(-9,0,2)]  # (hx,hy,tilt): head thrown right back and tipped to the sky, jolting further on the third beat
+# arms streaming out behind, (near,far) per beat
+FLAP=[(((-4,1),(-8,3)),((-4,0),(-9,-1))),(((-4,2),(-9,4)),((-4,-2),(-9,-3))),(((-4,1),(-8,5)),((-4,-1),(-9,-4))),(((-4,0),(-9,2)),((-4,-1),(-9,-2)))]
+seq=[]
+for f in range(8):
+    b=f%2; fr=streaks(f)
+    for s in (0,2,4,6):
+        a=(f-s)%8
+        if a<5: fr.update(puff(11-3*a,29-a//2,1 if a in (1,2) else 0))
+    (hx,hy,tilt),(A,B)=WHIP[f%4],FLAP[f%4]
+    fr.update(side(13,by=-b,hx=hx,hy=hy+b,tilt=tilt,phase=b,A=A,B=B))
+    seq.append(F(OFF,50,back=fr))
+save('zoom',seq)
 
 print(f'wrote {len(ALL)} GIFs to {out}')
