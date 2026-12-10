@@ -834,42 +834,34 @@ TBAND={q for q in TCELL-TRIM if any((q[0]+i,q[1]+j) in TRIM for i in (-1,0,1) fo
 HUBS={(4,4):L,(5,4):L,(4,5):L,(5,5):M,(12,4):L,(13,4):L,(12,5):L,(13,5):M,(8,2):L,(9,2):L,(8,3):L,(9,3):M}
 def sidetread(phase):
     return {q:K if q in TRIM else (M if ((q[0]+q[1])//2+phase)%2==0 else D) if q in TBAND else HUBS.get(q,K) for q in TCELL}
-def eye1(eyes,look): return {(x-2,y):c for (x,y),c in head(eyes,look,0).items() if x<=10 and (x,y)!=(10,7)}
-def side(x,by=0,hx=0,hy=0,phase=0,A=None,B=None):
-    # Facing right; x is the tread's left edge. A is the near arm and B the far one, written as in pose().
+def eye1(eyes,look,pdy=0): return {(x-2,y):c for (x,y),c in head(eyes,look,pdy).items() if x<=10 and (x,y)!=(10,7)}
+def side(x,by=0,hx=0,hy=0,tilt=0,phase=0,A=None,B=None):
+    # Facing right; x is the tread's left edge. A is the near arm and B the far one, written as in pose(); both shoulders sit at the back.
     d={}
     def put(part,ox,oy): d.update({(c+ox+x,r+oy):v for (c,r),v in part.items()})
     arm=lambda s,a:farm((s[0]+a[0][0],s[1]+a[0][1]),(s[0]+a[1][0],s[1]+a[1][1]),sh=s)
-    if B: put(arm((13,18+by),B),0,0)
+    if B: put(arm((3,19+by),B),0,0)
     ey=8+hy+by
-    put({q:L if v==W else v for q,v in eye1('none',0).items()},12+hx,ey-1)  # far eye, a step higher so the head tips back
+    put({q:L if v==W else v for q,v in eye1('none',0).items()},12+hx,ey-tilt)  # far eye; tilt lifts it so the head tips back
     put(SIDEBODY,0,by)
     nk={q:D for q in bres((9,17+by),(11+hx,ey+7))}
     for c in (8,9,10): nk[(c,17+by)]=M
-    put(outlined(nk),0,0); put(sidetread(phase),0,23); put(eye1('open',1),8+hx,ey)
-    if A: put(arm((10,19+by),A),0,0)
+    put(outlined(nk),0,0); put(sidetread(phase),0,23); put(eye1('open',1,-1),8+hx,ey)
+    if A: put(arm((4,21+by),A),0,0)
     return d
-LINES=[(1,4,9,L),(4,30,7,M),(7,16,11,L),(13,40,6,M),(17,22,8,L),(21,34,6,M),(25,10,7,M),(27,44,8,L)]
+LINES=[(2,14,9,L),(5,38,7,M),(9,2,6,L),(13,26,6,M),(17,44,5,L),(22,8,6,M),(27,33,8,L)]
 def streaks(f): return {((x0-6*f)%48-8+i,y):c for y,x0,n,c in LINES for i in range(n)}
-SMEAR=[9,4,12,6,10,3,8,5,11,4,7,6]
-def smear(bot,f):
-    # Short streaks off the back edge of every other row, each in its row's own colour.
-    d={}
-    for y in range(f%2,N,2):
-        xs=sorted(x for (x,r) in bot if r==y)
-        if not xs: continue
-        col=next((bot[(x,y)] for x in xs if bot[(x,y)]!=K),M)
-        for i in range(R(SMEAR[(y*5+f*3)%12]*0.55)): d[(xs[0]-1-i,y)]=L if col==W else col
-    return d
-WHIP=dict(hx=-8,hy=-2)  # head thrown back over the tail, neck stretched out behind
-FLAIL=[(((3,-3),(5,-9)),((4,-2),(8,-5))),(((4,-1),(9,-3)),((2,-4),(5,-10))),(((4,-3),(4,-9)),((5,-1),(8,-6))),(((2,-4),(7,-7)),((3,-4),(2,-10)))]
+WHIP=[(-9,0,2),(-10,0,2),(-10,-1,3),(-9,0,2)]  # (hx,hy,tilt): head thrown right back and tipped to the sky, jolting further on the third beat
+# arms streaming out behind, (near,far) per beat
+FLAP=[(((-4,1),(-8,3)),((-4,0),(-9,-1))),(((-4,2),(-9,4)),((-4,-2),(-9,-3))),(((-4,1),(-8,5)),((-4,-1),(-9,-4))),(((-4,0),(-9,2)),((-4,-1),(-9,-2)))]
 seq=[]
 for f in range(8):
-    b=f%2; fr=streaks(f); fr.update(smear(side(8,**WHIP),f))
+    b=f%2; fr=streaks(f)
     for s in (0,2,4,6):
         a=(f-s)%8
-        if a<5: fr.update(puff(7-3*a,29-a//2,1 if a in (2,3) else 0))
-    A,B=FLAIL[f%4]; fr.update(side(8,by=-b,hx=WHIP['hx']+b,hy=WHIP['hy']+b,phase=b,A=A,B=B))
+        if a<5: fr.update(puff(11-3*a,29-a//2,1 if a in (1,2) else 0))
+    (hx,hy,tilt),(A,B)=WHIP[f%4],FLAP[f%4]
+    fr.update(side(13,by=-b,hx=hx,hy=hy+b,tilt=tilt,phase=b,A=A,B=B))
     seq.append(F(OFF,50,back=fr))
 save('zoom',seq)
 
